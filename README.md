@@ -14,6 +14,15 @@ Bot Telegram para consultar a saude do homelab, executar deploy e reiniciar serv
 Para executar localmente com as dependências instaladas, use `python -m app.bot`
 na raiz. Após atualizar a estrutura no servidor, rode `docker compose up -d --build`.
 
+## Integração contínua
+
+Veja [como funciona o CI e como testar no laptop](docs/ci-cd.md).
+
+**Ao atualizar um clone antigo**, salve uma cópia privada do .env fora do
+repositório antes do primeiro git pull que remove esse arquivo do Git.
+Restaure a cópia na raiz após a atualização e confira docker compose config --quiet
+antes de recriar o container. O .env.token continua local.
+
 ## Requisitos
 
 - Linux com Docker Engine e Docker Compose v2
@@ -26,7 +35,7 @@ Na inicialização, o bot exige `TELEGRAM_BOT_TOKEN` e um
 `TELEGRAM_ALLOWED_USER_ID` inteiro positivo. Se algum valor estiver ausente ou
 inválido, a mensagem de erro identifica a variável a corrigir.
 
-Na raiz do projeto, ajuste o .env versionado apenas com valores públicos. Coloque dados privados em .env.token. Se usava arquivos da pasta pai, ajuste os caminhos em env_file antes de subir.
+Em um clone novo, copie .env.example para .env na raiz e ajuste os valores abaixo. Preserve a linha COMPOSE_FILE=infra/compose.yaml. O Git ignora .env e .env.token.
 
 ```env
 MCP_URL=http://127.0.0.1:5080/mcp
@@ -44,7 +53,7 @@ TELEGRAM_BOT_TOKEN=cole_o_token_do_bot_aqui
 AI_API_KEY=cole_a_chave_da_api_aqui
 ```
 
-O `.env.token` deve permanecer privado e ja e ignorado pelo Git.
+Mantenha os dois arquivos privados. AI_API_KEY é opcional para quem usa apenas os comandos do bot.
 
 ## Docker Compose
 
