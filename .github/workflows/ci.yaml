@@ -39,3 +39,39 @@ jobs:
           cp .env.example .env
           touch .env.token
           docker compose config --quiet
+
+  docker-build:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: homelab-telegram-bot:ci
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Construir e carregar a imagem no runner
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: infra/Dockerfile
+          tags: ${{ env.IMAGE }}
+          load: true
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Registrar tamanho da imagem
+        run: |
+          bytes=$(docker image inspect --format '{{.Size}}' "$IMAGE")
+          size=$(numfmt --to=iec-i --suffix=B "$bytes")
+          echo "Imagem $IMAGE — $size ($bytes bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Testar inicialização sem rede
+        run: |
+          docker run --rm -i --network none "$IMAGE" python - < tests/smoke_image.py
