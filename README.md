@@ -2,6 +2,18 @@
 
 Bot Telegram para consultar a saude do homelab, executar deploy e reiniciar servicos por meio do Homelab MCP.
 
+## Estrutura do projeto
+
+- `app/bot.py` inicia o bot e registra os comandos.
+- `app/config.py` lê as variáveis de ambiente.
+- `app/clients/` reúne os clientes de IA e do Homelab MCP.
+- `app/handlers/` agrupa os comandos de Docker, finanças e reinício de serviços.
+- `docs/legacy/` guarda os comandos antigos de instalação com systemd.
+- infra/ reúne compose.yaml, Dockerfile e Dockerfile.dockerignore. As dependências e os arquivos de ambiente ficam na raiz.
+
+Para executar localmente com as dependências instaladas, use `python -m app.bot`
+na raiz. Após atualizar a estrutura no servidor, rode `docker compose up -d --build`.
+
 ## Requisitos
 
 - Linux com Docker Engine e Docker Compose v2
@@ -14,7 +26,7 @@ Na inicialização, o bot exige `TELEGRAM_BOT_TOKEN` e um
 `TELEGRAM_ALLOWED_USER_ID` inteiro positivo. Se algum valor estiver ausente ou
 inválido, a mensagem de erro identifica a variável a corrigir.
 
-Na pasta do compose.yaml, ajuste o .env versionado apenas com valores públicos. Coloque dados privados em .env.token. Se usava arquivos da pasta pai, ajuste os caminhos em env_file antes de subir.
+Na raiz do projeto, ajuste o .env versionado apenas com valores públicos. Coloque dados privados em .env.token. Se usava arquivos da pasta pai, ajuste os caminhos em env_file antes de subir.
 
 ```env
 MCP_URL=http://127.0.0.1:5080/mcp
@@ -36,6 +48,10 @@ O `.env.token` deve permanecer privado e ja e ignorado pelo Git.
 
 ## Docker Compose
 
+Execute os comandos na raiz. Se já tem um .env local, mantenha nele a linha
+`COMPOSE_FILE=infra/compose.yaml` para o Compose localizar o arquivo.
+Também é possível usar docker compose -f infra/compose.yaml up -d --build.
+
 O bot usa polling e compartilha a rede do host Linux para acessar o MCP em
 127.0.0.1. Não precisa publicar portas nem montar o socket Docker.
 O Compose lê .env e depois .env.token, que tem prioridade. Ambos ficam fora
@@ -49,7 +65,7 @@ antes de interromper o serviço.
 cd /home/dalves/homelab-telegram-bot
 docker compose config --quiet
 docker compose build
-docker compose run --rm --no-deps telegram-bot python -c "import bot"
+docker compose run --rm --no-deps telegram-bot python -c "import app.bot"
 ```
 
 Se os testes passarem, execute a primeira linha apenas se usava systemd.

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 
-import config
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from telegram import Update
+
+from app import config
 
 
 def _connection_error() -> RuntimeError:
