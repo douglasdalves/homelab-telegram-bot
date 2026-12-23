@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!ai_client.py
+!bot.py
+!config.py
+!mcp_client.py
+!commands-bot.config
+!handlers/
+handlers/**
+!handlers/*.py
