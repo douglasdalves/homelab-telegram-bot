@@ -96,9 +96,11 @@ jobs:
             refs/heads/main) tag=latest ;;
             *) exit 1 ;;
           esac
-          target="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
-          docker tag "$IMAGE" "$target"
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          docker push "$target"
-          echo "Imagem publicada no GHCR — $target" >> "$GITHUB_STEP_SUMMARY"
+          for target in "$repo:sha-$GITHUB_SHA" "$repo:$tag"; do
+            docker tag "$IMAGE" "$target"
+            docker push "$target"
+            echo "- Imagem publicada no GHCR — $target" >> "$GITHUB_STEP_SUMMARY"
+          done

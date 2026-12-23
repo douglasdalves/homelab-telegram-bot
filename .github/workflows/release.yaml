@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - name: Baixar o histórico completo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Conferir tag e commit
+        run: |
+          number='(0|[1-9][0-9]*)'
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number$ ]]; then
+            echo "::error::Use uma versão como v1.2.3"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::O commit da versão precisa estar na main"
+            exit 1
+          fi
+
+      - name: Promover a imagem do commit sem reconstruir
+        id: publish
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          sha=$(git rev-parse HEAD)
+          source="$repo:sha-$sha"
+          target="$repo:$GITHUB_REF_NAME"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker pull "$source"
+          revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$source")
+          test "$revision" = "$sha"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$source")
+          if result=$(docker pull "$target" 2>&1); then
+            test "$(docker image inspect --format '{{.Id}}' "$target")" = "$(docker image inspect --format '{{.Id}}' "$source")" || {
+              echo "::error::A versão já aponta para outra imagem"
+              exit 1
+            }
+          elif grep -Eqi 'manifest unknown|manifest_unknown|: not found' <<< "$result"; then
+            docker tag "$source" "$target"
+            docker push "$target"
+          else
+            echo "$result" >&2
+            exit 1
+          fi
+          echo "image=$target" >> "$GITHUB_OUTPUT"
+          echo "Imagem de origem — $digest" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: promote
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Criar GitHub Release com notas automáticas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ needs.promote.outputs.image }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "$GITHUB_REF_NAME" \
+            --notes "Imagem Docker — $IMAGE"

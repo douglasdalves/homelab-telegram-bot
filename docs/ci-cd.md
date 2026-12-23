@@ -111,3 +111,42 @@ Se houver erro de permissão em um pacote existente, confira em **Package settin
 Manage Actions access** se o repositório tem acesso de escrita. As etiquetas OCI
 `org.opencontainers.image.source` e `org.opencontainers.image.revision` registram
 o repositório e o commit de origem. O Compose do servidor ainda usa o build local.
+
+# Etapa 4 — Versionamento e releases
+
+Cada push aprovado pelo CI em `staging` ou `main` publica duas tags para a
+mesma imagem. A primeira é `sha-<SHA completo do commit>`. A segunda é
+`staging` ou `latest`, respectivamente. Uma nova execução do mesmo commit
+pode reconstruir a imagem. Para identificar o conteúdo exato, guarde o digest.
+
+## Publicar a primeira versão
+
+1. Faça o merge desta etapa na `main`. Aguarde o CI **da main** concluir e
+   confira a tag `sha-...` no resumo. Commits anteriores à etapa 4 podem
+   não ter essa imagem.
+2. Escolha uma versão inédita. Use `v1.0.1` para correção, `v1.1.0` para
+   funcionalidade compatível ou `v2.0.0` para mudança incompatível após v1.0.0.
+3. Para lançar `v1.0.0`, execute na raiz e confira o commit antes de criar a tag.
+   O exemplo funciona mesmo se sua branch local for `staging`.
+
+```bash
+git fetch origin main --tags
+git log -1 --oneline origin/main
+git tag -a v1.0.0 origin/main -m "Versão 1.0.0"
+git push origin refs/tags/v1.0.0
+```
+
+4. Em **Actions → Release**, acompanhe os jobs `promote` e `release`.
+   Confira a imagem `ghcr.io/douglasdalves/homelab-telegram-bot:v1.0.0`
+   em **Packages** e as notas geradas em **Releases**.
+
+O [workflow de release](../.github/workflows/release.yaml) aceita novas tags
+no formato `vMAJOR.MINOR.PATCH`. O commit deve pertencer ao histórico da
+`main`. O primeiro job confere a revisão da imagem no GHCR e publica a tag
+de versão sem refazer o build ou alterar `latest`. Se a versão já apontar
+para outra imagem, o processo para. Só o segundo job recebe `contents: write`
+para criar a release com [notas automáticas](https://cli.github.com/manual/gh_release_create).
+
+Se a imagem ainda estiver sendo publicada, aguarde o CI terminar e use
+**Re-run failed jobs** na execução da release. Para corrigir uma versão
+publicada, crie uma nova tag. O servidor continua sem deploy automático.

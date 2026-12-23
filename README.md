@@ -16,7 +16,7 @@ na raiz. Após atualizar a estrutura no servidor, rode `docker compose up -d --b
 
 ## Integração contínua
 
-Veja [como funciona o CI e como testar no laptop](docs/ci-cd.md).
+Veja [como testar no laptop e publicar uma versão no GitHub e no GHCR](docs/ci-cd.md).
 
 **Ao atualizar um clone antigo**, salve uma cópia privada do .env fora do
 repositório antes do primeiro git pull que remove esse arquivo do Git.
