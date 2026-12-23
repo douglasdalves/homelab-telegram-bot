@@ -1,7 +1,8 @@
-﻿# Etapa 1 — Integração contínua
+# Etapa 1 — Integração contínua
 
-O [workflow CI](../.github/workflows/ci.yaml) verifica o código sem publicar
-imagens ou atualizar o servidor. Ele usa dados fictícios e dispensa secrets.
+O [workflow CI](../.github/workflows/ci.yaml) valida o código, constrói a
+imagem e testa a inicialização com dados fictícios. A etapa 3 publica a
+imagem em pushes para staging e main. O servidor continua sem alterações.
 
 ## Acompanhar a primeira execução
 
@@ -17,7 +18,7 @@ com `workflow_dispatch` precisa estar na branch padrão (main).
 
 ## Ler o YAML
 
-- `permissions` limita o token do workflow à leitura do conteúdo do repositório.
+- `permissions` define leitura do código por padrão. O job docker-build também recebe permissão para escrever pacotes.
 - `jobs.validate.runs-on` escolhe uma máquina Ubuntu hospedada pelo GitHub.
 - `steps` define a ordem de execução. Uma falha interrompe as etapas seguintes.
 - `uses` chama ações prontas para baixar o código e preparar o Python 3.13.
@@ -57,7 +58,7 @@ para builds futuros. Quando só o código muda, a instalação das dependências
 pode ser reaproveitada. Procure por `CACHED` no log da segunda execução.
 
 `load: true` disponibiliza a imagem no Docker do runner. Com `push: false`,
-ela fica local. Consulte o tamanho em **Summary**. Esse valor representa
+ela fica local até o teste passar. Consulte o tamanho em **Summary**. Esse valor representa
 o tamanho local da imagem e pode diferir do download comprimido de um registry.
 
 O teste roda como o usuário da imagem, sem rede. O Python recebe o script pela
@@ -78,3 +79,35 @@ No PowerShell, substitua o último comando por
 ```powershell
 Get-Content -Raw -Encoding UTF8 tests/smoke_image.py | docker run --rm -i --network none homelab-telegram-bot:ci python -
 ```
+
+# Etapa 3 — Publicação no GitHub Container Registry
+
+| Evento | Resultado após os testes |
+| --- | --- |
+| Push em staging | Atualiza `ghcr.io/douglasdalves/homelab-telegram-bot:staging` |
+| Push em main | Atualiza `ghcr.io/douglasdalves/homelab-telegram-bot:latest` |
+| Pull request para main ou execução manual | Pula a publicação |
+
+No fim de `docker-build`, a condição `if` restringe a publicação aos pushes
+da tabela. Se o teste falhar, o GitHub pula essa etapa. O comando `docker tag`
+atribui o nome do GHCR à mesma imagem que passou pelo teste. O login usa
+o `GITHUB_TOKEN` temporário do Actions, com `packages: write`. Não cadastre
+tokens pessoais ou credenciais do bot para publicar.
+
+O campo `concurrency` cancela uma execução anterior do mesmo evento e referência
+quando chega outra. Evite reexecutar um push antigo, pois ele pode sobrescrever
+a tag da branch com uma versão anterior. Para só testar, use **Run workflow**.
+
+## Conferir a publicação
+
+1. Abra **Actions → CI → docker-build** na execução do push. Em **Publicar
+   imagem testada no GHCR**, procure o digest informado pelo Docker.
+2. Em **Summary**, confira o nome completo e a tag publicada.
+3. Em **Packages**, abra **homelab-telegram-bot** e confira a tag e a
+   visibilidade **Private**. O [GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+   cria novos pacotes privados por padrão. O workflow preserva a visibilidade de pacotes existentes.
+
+Se houver erro de permissão em um pacote existente, confira em **Package settings →
+Manage Actions access** se o repositório tem acesso de escrita. As etiquetas OCI
+`org.opencontainers.image.source` e `org.opencontainers.image.revision` registram
+o repositório e o commit de origem. O Compose do servidor ainda usa o build local.

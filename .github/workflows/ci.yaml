@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -42,6 +46,9 @@ jobs:
 
   docker-build:
     needs: validate
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -61,6 +68,9 @@ jobs:
           context: .
           file: infra/Dockerfile
           tags: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
           load: true
           push: false
           cache-from: type=gha
@@ -75,3 +85,20 @@ jobs:
       - name: Testar inicialização sem rede
         run: |
           docker run --rm -i --network none "$IMAGE" python - < tests/smoke_image.py
+
+      - name: Publicar imagem testada no GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/staging) tag=staging ;;
+            refs/heads/main) tag=latest ;;
+            *) exit 1 ;;
+          esac
+          target="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
+          docker tag "$IMAGE" "$target"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$target"
+          echo "Imagem publicada no GHCR — $target" >> "$GITHUB_STEP_SUMMARY"
