@@ -16,7 +16,7 @@ from telegram.ext import (
     filters,
 )
 
-from app import config
+from app import config, health
 from app.clients.ai_client import AIProviderError, answer_homelab_question
 from app.clients.mcp_client import call_mcp_tool, is_authorized
 from app.handlers.docker_handlers import (
@@ -451,7 +451,10 @@ def main():
     if not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("TELEGRAM_BOT_TOKEN não configurado no arquivo .env.token")
 
-    application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
+    builder = Application.builder().token(TELEGRAM_BOT_TOKEN)
+    if os.getenv("BOT_HEALTHCHECK") == "1":
+        builder.post_init(health.start).post_shutdown(health.stop)
+    application = builder.build()
 
     for command_name in BOT_COMMANDS:
         if command_name == "options":

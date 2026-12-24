@@ -92,6 +92,25 @@ Para atualizar o código ou a configuração, rode docker compose up -d --build.
 Para reverter a migração, execute docker compose down antes de
 sudo systemctl enable --now homelab-telegram-bot.service.
 
+## Saúde do container
+
+A imagem ativa o heartbeat com `BOT_HEALTHCHECK=1`. A cada 5 segundos o loop
+do bot atualiza um arquivo em `/dev/shm` enquanto a aplicação e o polling
+estão ativos. O Docker verifica o arquivo a cada 5 segundos e aceita até
+15 segundos de idade. Após a tolerância inicial de 20 segundos, duas falhas
+consecutivas deixam o container `unhealthy`.
+
+```bash
+docker inspect --format '{{.State.Health.Status}}' dc-app-telegram-bot
+docker exec dc-app-telegram-bot python -m app.health
+```
+
+O teste é local. Ele detecta um loop bloqueado, mas um comando individual
+pode ficar pendente enquanto o loop continua ativo. Confira `/versao` e
+`/status` para testar Telegram e MCP. O homelab-deploy verifica a saúde
+durante a atualização. Depois disso, o estado `unhealthy` sozinho não
+reinicia o container.
+
 ## Comandos do bot
 
 - `/status`: mostra CPU, temperatura, memoria, disco, uptime e containers ativos.
