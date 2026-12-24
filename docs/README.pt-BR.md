@@ -92,7 +92,18 @@ TELEGRAM_BOT_TOKEN=cole_o_token_do_bot_aqui
 
 Mantenha os dois arquivos privados. AI_API_KEY é opcional para quem usa apenas os comandos do bot.
 
-## Docker Compose
+## Servidor com imagem do GHCR
+
+O [homelab-deploy](https://github.com/douglasdalves/homelab-deploy) contém
+o Compose de produção em `services/telegram-bot/compose.yaml`. Mantenha
+`.env` e `.env.token` ao lado desse arquivo, com `COMPOSE_FILE=compose.yaml`
+e a tag publicada em `BOT_IMAGE_TAG` no `.env`. O servidor só precisa da
+imagem do bot e dos arquivos de operação.
+
+Para migrar o clone existente, siga o [guia de migração](ci-cd.md#servidor).
+Mantenha o clone até verificar o container e os comandos no Telegram.
+
+## Docker Compose com build local
 
 Execute os comandos na raiz. Se já tem um .env local, mantenha nele a linha
 `COMPOSE_FILE=infra/compose.yaml` para o Compose localizar o arquivo.
