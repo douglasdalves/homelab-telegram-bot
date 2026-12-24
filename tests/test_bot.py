@@ -29,6 +29,11 @@ class BotTests(unittest.TestCase):
         self.assertEqual(commands, set(bot.BOT_COMMANDS))
         self.assertIn("versao", commands)
         self.assertIn("deploy_infra", commands)
+        handler = next(
+            h for group in application.handlers.values() for h in group
+            if isinstance(h, CommandHandler) and "deploy" in h.commands
+        )
+        self.assertFalse(handler.block)
 
 
 class VersionTests(unittest.IsolatedAsyncioTestCase):
@@ -41,6 +46,15 @@ class VersionTests(unittest.IsolatedAsyncioTestCase):
         self.update = Mock()
         self.update.message.reply_text = AsyncMock()
         self.update.effective_user.id = bot.config.TELEGRAM_ALLOWED_USER_ID
+
+    async def test_deploy_recovers_after_mcp_disconnect(self):
+        with patch("app.bot.call_mcp_tool", new_callable=AsyncMock) as tool:
+            tool.side_effect = [TimeoutError(), {"success": True, "mcp_restart_scheduled": True}]
+            with self.assertLogs(self.bot.logger, level="ERROR"):
+                await self.bot.deploy_command(self.update, None)
+            self.assertIn("/status", self.update.message.reply_text.await_args.args[0])
+            await self.bot.deploy_command(self.update, None)
+            self.assertIn("agendado", self.update.message.reply_text.await_args.args[0])
 
     async def test_deploy_infra(self):
         with patch("app.bot.call_mcp_tool", new_callable=AsyncMock) as tool:

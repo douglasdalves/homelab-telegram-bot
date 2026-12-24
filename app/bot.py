@@ -1,3 +1,4 @@
+import asyncio
 import html
 import logging
 import os
@@ -304,6 +305,9 @@ async def diagnostic_command(
 # -------------------------------- DEPLOY ---------------------------------
 
 
+_deploy_lock = asyncio.Lock()
+
+
 async def deploy_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -312,22 +316,33 @@ async def deploy_command(
         await update.message.reply_text("⛔ Acesso não autorizado.")
         return
 
-    await update.message.reply_text("🔄 Atualizando a aplicação...")
+    if _deploy_lock.locked():
+        await update.message.reply_text("Já existe um deploy em andamento.")
+        return
+    async with _deploy_lock:
+        await _run_deploy(update)
+
+
+async def _run_deploy(update: Update):
+    await update.message.reply_text("🔄 Atualizando o automation...")
 
     try:
-        data = await call_mcp_tool("deploy_homelab")
+        async with asyncio.timeout(90):
+            data = await call_mcp_tool("deploy_homelab")
         if data.get("success"):
-            message = "✅ <b>Aplicação atualizada</b>"
+            message = "✅ <b>Automation atualizado</b>"
+            if data.get("mcp_restart_scheduled"):
+                message += "\nReinício do MCP agendado. Aguarde alguns segundos."
         else:
             error = html.escape(str(data.get("error", "Erro desconhecido")))
             message = f"❌ <b>Falha ao atualizar a aplicação</b>\n<code>{error}</code>"
 
         await update.message.reply_text(message, parse_mode="HTML")
-    except Exception as exc:
-        logger.exception("Erro ao atualizar a aplicação")
+    except Exception:
+        logger.exception("Falha ao confirmar o deploy do automation")
         await update.message.reply_text(
-            f"❌ Erro ao atualizar a aplicação:\n<code>{html.escape(str(exc))}</code>",
-            parse_mode="HTML",
+            "⚠️ Não consegui confirmar o deploy. O MCP pode estar reiniciando. "
+            "Aguarde alguns segundos e consulte /status antes de repetir."
         )
 
 
@@ -449,7 +464,7 @@ def main():
         elif command_name == "diagnostico":
             application.add_handler(CommandHandler("diagnostico", diagnostic_command))
         elif command_name == "deploy":
-            application.add_handler(CommandHandler("deploy", deploy_command))
+            application.add_handler(CommandHandler("deploy", deploy_command, block=False))
         elif command_name == "deploy_sync":
             application.add_handler(CommandHandler("deploy_sync", deploy_sync_command))
         elif command_name == "deploy_infra":
