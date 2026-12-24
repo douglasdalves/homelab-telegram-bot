@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 # Carregar primeiro os arquivos locais do projeto e, como fallback,
 # compartilhar a configuração da pasta pai.
-project_dir = Path(__file__).resolve().parent
+project_dir = Path(__file__).resolve().parents[1]
 shared_dir = project_dir.parent
 
 env_path = project_dir / ".env"

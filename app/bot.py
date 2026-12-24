@@ -1,27 +1,6 @@
 import html
 import logging
 
-import config
-from ai_client import AIProviderError, answer_homelab_question
-from handlers.docker_handlers import (
-    create_compose_callback,
-    create_compose_command,
-    manage_docker_callback,
-    restart_docker_command,
-    start_docker_command,
-    stop_docker_command,
-)
-from handlers.finance_handlers import (
-    deploy_finance_command,
-    finance_backup_command,
-    finance_command,
-    finance_contas_command,
-    finance_fixed_account_callback,
-    finance_fixed_account_command,
-    finance_invest_command,
-)
-from handlers.restart_handlers import restart_callback, restart_command
-from mcp_client import call_mcp_tool, is_authorized
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -31,6 +10,28 @@ from telegram.ext import (
     MessageHandler,
     filters,
 )
+
+from app import config
+from app.clients.ai_client import AIProviderError, answer_homelab_question
+from app.clients.mcp_client import call_mcp_tool, is_authorized
+from app.handlers.docker_handlers import (
+    create_compose_callback,
+    create_compose_command,
+    manage_docker_callback,
+    restart_docker_command,
+    start_docker_command,
+    stop_docker_command,
+)
+from app.handlers.finance_handlers import (
+    deploy_finance_command,
+    finance_backup_command,
+    finance_command,
+    finance_contas_command,
+    finance_fixed_account_callback,
+    finance_fixed_account_command,
+    finance_invest_command,
+)
+from app.handlers.restart_handlers import restart_callback, restart_command
 
 # -------------------------------- CONFIG ---------------------------------
 

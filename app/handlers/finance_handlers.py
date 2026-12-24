@@ -5,10 +5,11 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from secrets import token_hex
 
-import config
-from mcp_client import call_mcp_tool, is_authorized
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
+
+from app import config
+from app.clients.mcp_client import call_mcp_tool, is_authorized
 
 logger = logging.getLogger(__name__)
 _FIXED_ACCOUNT_PENDING_KEY = "pending_fixed_account"

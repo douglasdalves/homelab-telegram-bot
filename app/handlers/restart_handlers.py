@@ -2,9 +2,10 @@ import html
 import logging
 import os
 
-from mcp_client import call_mcp_tool, is_authorized
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
+
+from app.clients.mcp_client import call_mcp_tool, is_authorized
 
 logger = logging.getLogger(__name__)
 

@@ -4,9 +4,10 @@ import asyncio
 import json
 import logging
 
-import config
 import httpx
-from mcp_client import call_mcp_tool, list_mcp_tools
+
+from app import config
+from app.clients.mcp_client import call_mcp_tool, list_mcp_tools
 
 logger = logging.getLogger(__name__)
 

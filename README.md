@@ -2,9 +2,30 @@
 
 Bot Telegram para consultar a saude do homelab, executar deploy e reiniciar servicos por meio do Homelab MCP.
 
+## Estrutura do projeto
+
+- `app/bot.py` inicia o bot e registra os comandos.
+- `app/config.py` lê as variáveis de ambiente.
+- `app/clients/` reúne os clientes de IA e do Homelab MCP.
+- `app/handlers/` agrupa os comandos de Docker, finanças e reinício de serviços.
+- `docs/legacy/` guarda os comandos antigos de instalação com systemd.
+- infra/ reúne compose.yaml, Dockerfile e Dockerfile.dockerignore. As dependências e os arquivos de ambiente ficam na raiz.
+
+Para executar localmente com as dependências instaladas, use `python -m app.bot`
+na raiz. Após atualizar a estrutura no servidor, rode `docker compose up -d --build`.
+
+## Integração contínua
+
+Veja [como testar no laptop e publicar uma versão no GitHub e no GHCR](docs/ci-cd.md).
+
+**Ao atualizar um clone antigo**, salve uma cópia privada do .env fora do
+repositório antes do primeiro git pull que remove esse arquivo do Git.
+Restaure a cópia na raiz após a atualização e confira docker compose config --quiet
+antes de recriar o container. O .env.token continua local.
+
 ## Requisitos
 
-- Python 3.8+
+- Linux com Docker Engine e Docker Compose v2
 - Um bot criado no Telegram pelo BotFather
 - Homelab MCP ativo e acessivel
 
@@ -14,10 +35,10 @@ Na inicialização, o bot exige `TELEGRAM_BOT_TOKEN` e um
 `TELEGRAM_ALLOWED_USER_ID` inteiro positivo. Se algum valor estiver ausente ou
 inválido, a mensagem de erro identifica a variável a corrigir.
 
-Na raiz de `automation`, crie ou preencha `.env` com as configuracoes compartilhadas:
+Em um clone novo, copie .env.example para .env na raiz e ajuste os valores abaixo. Preserve a linha COMPOSE_FILE=infra/compose.yaml. O Git ignora .env e .env.token.
 
 ```env
-MCP_URL=http-url
+MCP_URL=http://127.0.0.1:5080/mcp
 TELEGRAM_ALLOWED_USER_ID=id-user
 DEPLOY_SERVICES=names-services
 # API compativel com OpenAI (OpenAI, Groq, OpenRouter etc.)
@@ -32,24 +53,44 @@ TELEGRAM_BOT_TOKEN=cole_o_token_do_bot_aqui
 AI_API_KEY=cole_a_chave_da_api_aqui
 ```
 
-O `.env.token` deve permanecer privado e ja e ignorado pelo Git.
+Mantenha os dois arquivos privados. AI_API_KEY é opcional para quem usa apenas os comandos do bot.
 
-## Instalacao
+## Docker Compose
+
+Execute os comandos na raiz. Se já tem um .env local, mantenha nele a linha
+`COMPOSE_FILE=infra/compose.yaml` para o Compose localizar o arquivo.
+Também é possível usar docker compose -f infra/compose.yaml up -d --build.
+
+O bot usa polling e compartilha a rede do host Linux para acessar o MCP em
+127.0.0.1. Não precisa publicar portas nem montar o socket Docker.
+O Compose lê .env e depois .env.token, que tem prioridade. Ambos ficam fora
+da imagem. Mantenha apenas uma instância por token.
+
+Na primeira migração, remova homelab-telegram-bot de DEPLOY_SERVICES no MCP
+e de qualquer automação que reative a unidade antiga. Teste a configuração
+antes de interromper o serviço.
 
 ```bash
 cd /home/dalves/homelab-telegram-bot
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+docker compose config --quiet
+docker compose build
+docker compose run --rm --no-deps telegram-bot python -c "import app.bot"
 ```
 
-## Execucao manual
+Se os testes passarem, execute a primeira linha apenas se usava systemd.
 
 ```bash
-cd /home/dalves/homelab-telegram-bot
-source .venv/bin/activate
-python bot.py
+sudo systemctl disable --now homelab-telegram-bot.service
+docker compose up -d
+docker compose ps
+docker compose logs -f --tail=50 telegram-bot
 ```
+
+Confira /status no Telegram. Com o Docker habilitado no boot, o container
+reinicia automaticamente, exceto se você o parar manualmente.
+Para atualizar o código ou a configuração, rode docker compose up -d --build.
+Para reverter a migração, execute docker compose down antes de
+sudo systemctl enable --now homelab-telegram-bot.service.
 
 ## Comandos do bot
 
@@ -73,7 +114,7 @@ O `/deploy` executa o fluxo completo no MCP: faz `git pull --ff-only`, atualiza 
 O `/deploy_sync` executa somente o servico `app-config-sync.service`, usando os arquivos e destinos permitidos no `sync.conf` ja instalado.
 
 Somente o usuario cujo ID esta em `TELEGRAM_ALLOWED_USER_ID` pode usar os comandos.
-Para habilitar `/conta_fixa`, configure o mesmo valor aleatório longo em `FINANCE_WRITE_TOKEN` no `.env` compartilhado, lido pelo bot e pelo MCP. O comando substitui o valor do item no mês selecionado; a confirmação evita lançamentos acidentais.
+Para habilitar `/conta_fixa`, configure o mesmo valor aleatório longo em `FINANCE_WRITE_TOKEN` no `.env.token` do bot e na configuração do MCP. O comando substitui o valor do item no mês selecionado; a confirmação evita lançamentos acidentais.
 Mensagens de texto sem comando sao enviadas para a API de IA configurada, que pode consultar e operar o homelab pelas ferramentas MCP.
 
 Para usar um provedor compativel com a API da OpenAI, configure `AI_API_URL`, `AI_API_KEY` e `AI_MODEL`. Exemplos:
@@ -87,22 +128,6 @@ AI_MODEL=openai/gpt-oss-120b
 O provedor precisa aceitar `POST /chat/completions` e tool calling. O MCP continua rodando localmente; somente o processamento da linguagem e a chave ficam no provedor externo.
 Quando a IA consulta ferramentas financeiras, os dados retornados pelo MCP são enviados ao provedor configurado para gerar a resposta. Considere isso ao usar um provedor externo como Grok.
 
-## systemd
-
-```bash
-sudo cp scripts-services/homelab-telegram-bot.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable homelab-telegram-bot
-sudo systemctl start homelab-telegram-bot
-sudo systemctl status homelab-telegram-bot
-```
-
-Para acompanhar os logs:
-
-```bash
-journalctl -u homelab-telegram-bot -f
-```
-
 ## Solucao de problemas
 
 Se um comando informar que não conseguiu conectar ao MCP, o backup não foi iniciado.
@@ -110,5 +135,4 @@ Verifique se o serviço `homelab-mcp` está ativo (`sudo systemctl status homela
 e se `MCP_URL` aponta para o host e a porta onde ele está escutando. Quando bot e MCP
 estão no mesmo host, use `http://127.0.0.1:5080/mcp`.
 
-Verifique também se o token está em `.env.token` e se o serviço tem permissão para
-executar os comandos `sudo systemctl` necessários.
+Confira as credenciais em .env.token e as permissões do MCP para gerenciar os serviços no host.

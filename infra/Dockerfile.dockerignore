@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!app/
+app/**
+!app/*.py
+!app/clients/
+app/clients/**
+!app/clients/*.py
+!app/handlers/
+app/handlers/**
+!app/handlers/*.py
