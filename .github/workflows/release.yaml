@@ -1,44 +1,46 @@
 name: Release
 
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
+    inputs:
+      digest:
+        type: string
+        required: true
 
 permissions: {}
 
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
+  version:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Identificar PR e reservar versão no commit testado
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_DIGEST: ${{ inputs.digest }}
+        run: python3 release_version.py
+
   promote:
-    if: github.event.created && !github.event.deleted
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
       packages: write
     outputs:
       image: ${{ steps.publish.outputs.image }}
     steps:
-      - name: Baixar o histórico completo
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Conferir tag e commit
-        run: |
-          number='(0|[1-9][0-9]*)'
-          if ! [[ "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number$ ]]; then
-            echo "::error::Use uma versão como v1.2.3"
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::O commit da versão precisa estar na main"
-            exit 1
-          fi
-
       - name: Preparar Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -46,18 +48,19 @@ jobs:
         id: publish
         shell: bash
         env:
+          TAG: ${{ needs.version.outputs.tag }}
+          DIGEST: ${{ needs.version.outputs.digest }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
-          sha=$(git rev-parse HEAD)
-          source="$repo:sha-$sha"
-          target="$repo:$GITHUB_REF_NAME"
+          sha="$GITHUB_SHA"
+          target="$repo:$TAG"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
           index_digest() {
             docker buildx imagetools inspect "$1" | awk '/^Digest:/ {print $2}'
           }
-          digest=$(index_digest "$source")
+          digest="$DIGEST"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           pinned="$repo@$digest"
           docker buildx imagetools inspect --raw "$pinned" > "$RUNNER_TEMP/index.json"
@@ -84,7 +87,7 @@ jobs:
           echo "Imagem de origem — $digest" >> "$GITHUB_STEP_SUMMARY"
 
   release:
-    needs: promote
+    needs: [version, promote]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -93,8 +96,9 @@ jobs:
       - name: Criar GitHub Release com notas automáticas
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
           IMAGE: ${{ needs.promote.outputs.image }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "$GITHUB_REF_NAME" \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "$TAG" \
             --notes "Imagem Docker — $IMAGE"

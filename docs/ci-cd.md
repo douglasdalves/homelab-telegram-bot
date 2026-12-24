@@ -98,9 +98,8 @@ atribui o nome do GHCR à mesma imagem que passou pelo teste. O login usa
 o `GITHUB_TOKEN` temporário do Actions, com `packages: write`. Não cadastre
 tokens pessoais ou credenciais do bot para publicar.
 
-O campo `concurrency` cancela uma execução anterior do mesmo evento e referência
-quando chega outra. Evite reexecutar um push antigo, pois ele pode sobrescrever
-a tag da branch com uma versão anterior. Para só testar, use **Run workflow**.
+Na main, o CI preserva a execução em andamento. Aguarde sua conclusão antes
+do próximo merge. Para só testar, use **Run workflow**.
 
 ## Conferir a publicação
 
@@ -123,37 +122,35 @@ mesma imagem. A primeira é `sha-<SHA completo do commit>`. A segunda é
 `staging` ou `latest`, respectivamente. Uma nova execução do mesmo commit
 pode reconstruir a imagem. Para identificar o conteúdo exato, guarde o digest.
 
-## Publicar uma versão
+## Publicar uma versão pelo título do PR
 
-1. Faça o merge desta etapa na `main`. Aguarde o CI **da main** concluir e
-   confira a tag `sha-...` no resumo. Commits anteriores à etapa 4 podem
-   não ter essa imagem.
-2. Escolha uma versão inédita. Use `v1.0.1` para correção, `v1.1.0` para
-   funcionalidade compatível ou `v2.0.0` para mudança incompatível após v1.0.0.
-3. Para lançar `v1.0.1`, execute na raiz e confira o commit antes de criar a tag.
-   O exemplo funciona mesmo se sua branch local for `staging`.
+Abra um PR de `staging` para `main` no próprio repositório. Escolha o título
+antes do merge. Exemplos independentes a partir de v1.0.2
 
-```bash
-git fetch origin main --tags
-git log -1 --oneline origin/main
-git tag -a v1.0.1 origin/main -m "Suporte a ARM64"
-git push origin refs/tags/v1.0.1
-```
+| Título | Resultado |
+| --- | --- |
+| `fix: corrigir status` | v1.0.3 |
+| `feat: adicionar /deploy_infra` | v1.1.0 |
+| `feat!: alterar configuração obrigatória` | v2.0.0 |
+| `docs: revisar instruções` | Sem release |
 
-4. Em **Actions → Release**, acompanhe os jobs `promote` e `release`.
-   Confira a imagem `ghcr.io/douglasdalves/homelab-telegram-bot:v1.0.1`
-   em **Packages** e as notas geradas em **Releases**.
+Também são aceitos escopos como `fix(bot): corrigir status` e mudanças
+incompatíveis com `fix!:`. Outros títulos e pushes diretos publicam as imagens
+do CI sem criar versão. O título do commit individual não define a versão.
 
-O [workflow de release](../.github/workflows/release.yaml) aceita novas tags
-no formato `vMAJOR.MINOR.PATCH`. O commit deve pertencer ao histórico da
-`main`. O primeiro job confere a revisão da imagem no GHCR e publica a tag
-de versão sem refazer o build ou alterar `latest`. Se a versão já apontar
-para outra imagem, o processo para. Só o segundo job recebe `contents: write`
-para criar a release com [notas automáticas](https://cli.github.com/manual/gh_release_create).
+O merge é a última ação manual. Em **Actions → CI**, acompanhe o
+[workflow de release](../.github/workflows/release.yaml) após o build.
+O job `version` encontra o PR pelo SHA do merge, calcula a próxima versão
+pela maior tag estável e cria a tag anotada no SHA testado. A anotação
+guarda o digest publicado pelo CI. O job `promote` confere as revisões
+AMD64 e ARM64 e promove o índice sem reconstruir a imagem. O último job
+publica notas automáticas no GitHub. O homelab-deploy acompanha as releases.
 
-Se a imagem ainda estiver sendo publicada, aguarde o CI terminar e use
-**Re-run failed jobs** na execução da release. Para corrigir uma versão
-publicada, crie uma nova tag. O servidor continua sem deploy automático.
+Se uma etapa falhar, use **Re-run failed jobs** antes de integrar outro PR.
+Uma execução completa reutiliza a tag e o digest originais de uma publicação
+interrompida e ignora uma release já publicada. Uma imagem de versão com
+digest divergente interrompe o fluxo. O token do Actions precisa poder criar
+tags de versão e releases, ler PRs e publicar no GHCR.
 
 ## Etapa 5 — preparar o homelab para o GHCR
 

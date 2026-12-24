@@ -28,6 +28,7 @@ class BotTests(unittest.TestCase):
         }
         self.assertEqual(commands, set(bot.BOT_COMMANDS))
         self.assertIn("versao", commands)
+        self.assertIn("deploy_infra", commands)
 
 
 class VersionTests(unittest.IsolatedAsyncioTestCase):
@@ -40,6 +41,19 @@ class VersionTests(unittest.IsolatedAsyncioTestCase):
         self.update = Mock()
         self.update.message.reply_text = AsyncMock()
         self.update.effective_user.id = bot.config.TELEGRAM_ALLOWED_USER_ID
+
+    async def test_deploy_infra(self):
+        with patch("app.bot.call_mcp_tool", new_callable=AsyncMock) as tool:
+            tool.return_value = {"success": True, "commit": "abcd123"}
+            await self.bot.deploy_infra_command(self.update, None)
+            tool.assert_awaited_once_with("deploy_infra")
+            self.assertIn("abcd123", self.update.message.reply_text.await_args.args[0])
+
+    async def test_deploy_infra_denied(self):
+        self.update.effective_user.id = -1
+        with patch("app.bot.call_mcp_tool") as tool:
+            await self.bot.deploy_infra_command(self.update, None)
+            tool.assert_not_called()
 
     async def test_docker_version(self):
         with (

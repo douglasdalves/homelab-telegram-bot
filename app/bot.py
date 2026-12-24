@@ -57,6 +57,7 @@ BOT_COMMANDS = {
     "diagnostico": "diagnóstico de serviços, containers, configurações e backup",
     "deploy": "deploy da aplicação",
     "deploy_sync": "sincroniza arquivos configurados",
+    "deploy_infra": "atualiza o agente homelab-deploy",
     "deploy_finance": "deploy do painel financeiro",
     "finance": "resumo financeiro do mês atual ou de uma competência",
     "finance_invest": "investimentos do mês atual ou de uma competência",
@@ -330,6 +331,24 @@ async def deploy_command(
         )
 
 
+async def deploy_infra_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_authorized(update):
+        await update.message.reply_text("⛔ Acesso não autorizado.")
+        return
+
+    await update.message.reply_text("🔄 Testando e atualizando o homelab-deploy...")
+    try:
+        data = await call_mcp_tool("deploy_infra")
+        if data.get("success"):
+            message = f"✅ homelab-deploy em {data['commit']}. Timer ativo."
+        else:
+            message = f"❌ Falha no deploy da infraestrutura. {data.get('error', '')}"
+    except Exception:
+        logger.exception("Erro ao atualizar o homelab-deploy")
+        message = "❌ Não foi possível confirmar a atualização pelo MCP."
+    await update.message.reply_text(message)
+
+
 async def deploy_sync_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -433,6 +452,8 @@ def main():
             application.add_handler(CommandHandler("deploy", deploy_command))
         elif command_name == "deploy_sync":
             application.add_handler(CommandHandler("deploy_sync", deploy_sync_command))
+        elif command_name == "deploy_infra":
+            application.add_handler(CommandHandler("deploy_infra", deploy_infra_command))
         elif command_name == "deploy_finance":
             application.add_handler(
                 CommandHandler("deploy_finance", deploy_finance_command)
