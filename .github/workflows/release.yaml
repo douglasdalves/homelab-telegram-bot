@@ -39,8 +39,12 @@ jobs:
             exit 1
           fi
 
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Promover a imagem do commit sem reconstruir
         id: publish
+        shell: bash
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -50,22 +54,32 @@ jobs:
           target="$repo:$GITHUB_REF_NAME"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          docker pull "$source"
-          revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$source")
-          test "$revision" = "$sha"
-          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$source")
-          if result=$(docker pull "$target" 2>&1); then
-            test "$(docker image inspect --format '{{.Id}}' "$target")" = "$(docker image inspect --format '{{.Id}}' "$source")" || {
+          index_digest() {
+            docker buildx imagetools inspect "$1" | awk '/^Digest:/ {print $2}'
+          }
+          digest=$(index_digest "$source")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          pinned="$repo@$digest"
+          docker buildx imagetools inspect --raw "$pinned" > "$RUNNER_TEMP/index.json"
+          for arch in amd64 arm64; do
+            child=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "$RUNNER_TEMP/index.json")
+            [[ "$child" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker pull --platform "linux/$arch" "$repo@$child"
+            revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$repo@$child")
+            test "$revision" = "$sha"
+          done
+          if result=$(index_digest "$target" 2>&1); then
+            test "$result" = "$digest" || {
               echo "::error::A versão já aponta para outra imagem"
               exit 1
             }
           elif grep -Eqi 'manifest unknown|manifest_unknown|: not found' <<< "$result"; then
-            docker tag "$source" "$target"
-            docker push "$target"
+            docker buildx imagetools create --tag "$target" "$pinned"
           else
             echo "$result" >&2
             exit 1
           fi
+          test "$(index_digest "$target")" = "$digest"
           echo "image=$target" >> "$GITHUB_OUTPUT"
           echo "Imagem de origem — $digest" >> "$GITHUB_STEP_SUMMARY"
 
