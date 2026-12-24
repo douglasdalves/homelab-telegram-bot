@@ -7,6 +7,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
+ARG BUILD_SHA
+RUN printf '%s\n' "$BUILD_SHA" > app/REVISION
 
 USER 10001:10001
 CMD ["python", "-m", "app.bot"]

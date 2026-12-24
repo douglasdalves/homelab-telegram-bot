@@ -1,6 +1,6 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from telegram.ext import Application, CommandHandler
 
@@ -27,3 +27,46 @@ class BotTests(unittest.TestCase):
             for command in handler.commands
         }
         self.assertEqual(commands, set(bot.BOT_COMMANDS))
+        self.assertIn("versao", commands)
+
+
+class VersionTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        env = {"TELEGRAM_BOT_TOKEN": "123:test", "TELEGRAM_ALLOWED_USER_ID": "42"}
+        with patch.dict(os.environ, env), patch("dotenv.load_dotenv"):
+            from app import bot
+
+        self.bot = bot
+        self.update = Mock()
+        self.update.message.reply_text = AsyncMock()
+        self.update.effective_user.id = bot.config.TELEGRAM_ALLOWED_USER_ID
+
+    async def test_docker_version(self):
+        with (
+            patch.dict(os.environ, BOT_IMAGE_TAG="v1.0.2"),
+            patch("app.bot.platform.machine", return_value="aarch64"),
+            patch("app.bot.Path.is_file", return_value=True),
+            patch("app.bot.Path.read_text", return_value="abcdef12" * 5 + "\n"),
+        ):
+            await self.bot.version_command(self.update, None)
+        self.update.message.reply_text.assert_awaited_once_with(
+            "🤖 NotApHome\n\n📦 Versão: v1.0.2\n🔖 Commit: abcdef1\n"
+            "🏗 Arquitetura: ARM64\n🐳 Ambiente: Docker"
+        )
+
+    async def test_unauthorized(self):
+        self.update.effective_user.id += 1
+        with patch("app.bot.format_version") as formatter:
+            await self.bot.version_command(self.update, None)
+        formatter.assert_not_called()
+        self.update.message.reply_text.assert_awaited_once_with("⛔ Acesso não autorizado.")
+
+    def test_local_version(self):
+        with (
+            patch.dict(os.environ, BOT_IMAGE_TAG=""),
+            patch("app.bot.platform.machine", return_value="x86_64"),
+            patch("app.bot.Path.is_file", return_value=False),
+        ):
+            message = self.bot.format_version()
+        for text in ("não informada", "indisponível", "AMD64", "Local"):
+            self.assertIn(text, message)

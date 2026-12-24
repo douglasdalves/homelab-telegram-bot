@@ -86,6 +86,7 @@ jobs:
         with:
           context: .
           file: infra/Dockerfile
+          build-args: BUILD_SHA=${{ github.sha }}
           platforms: linux/amd64,linux/arm64
           tags: ${{ env.IMAGE }}
           labels: |
@@ -107,7 +108,7 @@ jobs:
       - name: Testar inicialização sem rede
         run: |
           for platform in linux/amd64 linux/arm64; do
-            docker run --pull never --platform "$platform" --rm -i --network none "$IMAGE" python - < tests/smoke_image.py
+            docker run --pull never --platform "$platform" --rm -i --network none "$IMAGE" python - "$GITHUB_SHA" < tests/smoke_image.py
           done
 
       - name: Publicar imagem testada no GHCR

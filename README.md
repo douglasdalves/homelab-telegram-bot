@@ -95,6 +95,7 @@ sudo systemctl enable --now homelab-telegram-bot.service.
 ## Comandos do bot
 
 - `/status`: mostra CPU, temperatura, memoria, disco, uptime e containers ativos.
+- `/versao` mostra a tag configurada em `BOT_IMAGE_TAG`, o commit gravado pelo CI na imagem, a arquitetura e o ambiente. Em builds locais sem `BUILD_SHA`, o commit aparece como indisponível.
 - `/diagnostico`: verifica configuração do bot e do MCP, estado dos serviços e containers, e data do backup financeiro mais recente.
 - `/deploy`: atualiza o repositorio e reinicia os servicos configurados.
 - `/deploy_sync`: copia os arquivos definidos no `app-config-sync`, sem atualizar o repositorio ou reiniciar servicos.

@@ -1,5 +1,9 @@
 import html
 import logging
+import os
+import platform
+import re
+from pathlib import Path
 
 from telegram import Update
 from telegram.ext import (
@@ -49,6 +53,7 @@ logger = logging.getLogger(__name__)
 
 BOT_COMMANDS = {
     "status": "status do sistema",
+    "versao": "versão, commit, arquitetura e ambiente do bot",
     "diagnostico": "diagnóstico de serviços, containers, configurações e backup",
     "deploy": "deploy da aplicação",
     "deploy_sync": "sincroniza arquivos configurados",
@@ -65,6 +70,32 @@ BOT_COMMANDS = {
     "create_docker": "cria container via compose",
     "options": "lista todos os comandos",
 }
+
+
+def format_version() -> str:
+    revision = Path(__file__).with_name("REVISION")
+    docker = revision.is_file()
+    sha = revision.read_text(encoding="ascii").strip() if docker else ""
+    commit = sha[:7] if re.fullmatch(r"[0-9a-f]{40}", sha) else "indisponível"
+    tag = os.getenv("BOT_IMAGE_TAG", "").strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}", tag):
+        tag = "não informada"
+    machine = platform.machine().lower()
+    arch = {"aarch64": "ARM64", "x86_64": "AMD64"}.get(machine, machine.upper())
+    return (
+        "🤖 NotApHome\n\n"
+        f"📦 Versão: {tag}\n"
+        f"🔖 Commit: {commit}\n"
+        f"🏗 Arquitetura: {arch or 'indisponível'}\n"
+        f"🐳 Ambiente: {'Docker' if docker else 'Local'}"
+    )
+
+
+async def version_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_authorized(update):
+        await update.message.reply_text("⛔ Acesso não autorizado.")
+        return
+    await update.message.reply_text(format_version())
 
 
 # -------------------------------- STATUS ---------------------------------
@@ -394,6 +425,8 @@ def main():
             continue
         if command_name == "status":
             application.add_handler(CommandHandler("status", status_command))
+        elif command_name == "versao":
+            application.add_handler(CommandHandler("versao", version_command))
         elif command_name == "diagnostico":
             application.add_handler(CommandHandler("diagnostico", diagnostic_command))
         elif command_name == "deploy":
