@@ -99,6 +99,7 @@ sudo systemctl enable --now homelab-telegram-bot.service.
 - `/diagnostico`: verifica configuração do bot e do MCP, estado dos serviços e containers, e data do backup financeiro mais recente.
 - `/deploy`: atualiza o repositorio e reinicia os servicos configurados.
 - `/deploy_sync`: copia os arquivos definidos no `app-config-sync`, sem atualizar o repositorio ou reiniciar servicos.
+- `/deploy_infra` atualiza o clone de `~/homelab-deploy` pelo MCP, testa a versão e reinicia o timer do usuário. Requer o MCP com a ferramenta `deploy_infra`.
 - `/deploy_finance`: atualiza o repositorio e reinicia `dc-finance-api` e `dc-finance-dash`.
 - `/finance [mês/ano]`: mostra o resumo financeiro atual ou de um mês exato, por exemplo `/finance Nov/26`.
 - `/finance_invest [mês/ano]`: lista os investimentos atuais ou os itens e total de um mês exato, por exemplo `/finance_invest Nov/26`.
