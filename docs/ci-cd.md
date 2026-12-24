@@ -113,7 +113,7 @@ do próximo merge. Para só testar, use **Run workflow**.
 Se houver erro de permissão em um pacote existente, confira em **Package settings →
 Manage Actions access** se o repositório tem acesso de escrita. As etiquetas OCI
 `org.opencontainers.image.source` e `org.opencontainers.image.revision` registram
-o repositório e o commit de origem. O Compose do servidor ainda usa o build local.
+o repositório e o commit de origem.
 
 # Etapa 4 — Versionamento e releases
 
@@ -152,7 +152,28 @@ interrompida e ignora uma release já publicada. Uma imagem de versão com
 digest divergente interrompe o fluxo. O token do Actions precisa poder criar
 tags de versão e releases, ler PRs e publicar no GHCR.
 
-## Etapa 5 — preparar o homelab para o GHCR
+## Servidor
+
+O Compose de produção fica em `~/homelab-deploy/services/telegram-bot/`.
+O agente acompanha releases do bot sem precisar atualizar seu código-fonte
+no servidor. O Compose deste repositório continua disponível para CI e
+testes locais.
+
+Para migrar uma instalação existente com `infra/compose.ghcr.yaml`, atualize
+o [agente](https://github.com/douglasdalves/homelab-deploy) e consulte
+`services/telegram-bot/README.md` nele. Execute a prévia no servidor.
+
+```bash
+cd ~/homelab-deploy
+python3 migrate_telegram.py
+```
+
+Se a prévia confirmar a imagem esperada, execute `python3 migrate_telegram.py --apply`.
+A migração recria o container e preserva a versão em uso. Confirme o estado
+`healthy`, o novo diretório do Compose, `/versao`, `/status` e o próximo ciclo
+do timer antes de retirar o clone antigo.
+
+## Referência para testes do Compose GHCR no clone do bot
 
 Na raiz do projeto no servidor Linux, confirme o diretório e a arquitetura.
 Guarde o identificador da imagem atual para uma eventual recuperação.

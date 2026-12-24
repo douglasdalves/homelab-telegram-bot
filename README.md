@@ -87,6 +87,13 @@ a good place to check next.
 
 ## Getting started
 
+For a production deployment, the [release agent](https://github.com/douglasdalves/homelab-deploy)
+keeps the Compose file and private environment files in
+`~/homelab-deploy/services/telegram-bot/`. The host pulls a versioned image
+from GHCR and can run without a checkout of this repository.
+
+### Build from source
+
 You'll need a Telegram bot token, your numeric Telegram user ID, and a
 running Homelab MCP server for infrastructure commands. On Linux with Docker
 Compose, copy [`.env.example`](.env.example) to `.env`, set
