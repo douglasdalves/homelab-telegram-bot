@@ -43,7 +43,7 @@ python -m unittest discover -s tests -v
 ```
 
 Com Docker Compose instalado e os dois arquivos locais configurados conforme
-o [README](../README.md), execute `docker compose config --quiet`.
+o [guia de configuração](README.pt-BR.md), execute `docker compose config --quiet`.
 Preserve os arquivos existentes ao testar no laptop.
 
 # Etapa 2 — Build e teste da imagem Docker
