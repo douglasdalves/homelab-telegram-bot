@@ -150,3 +150,53 @@ para criar a release com [notas automáticas](https://cli.github.com/manual/gh_r
 Se a imagem ainda estiver sendo publicada, aguarde o CI terminar e use
 **Re-run failed jobs** na execução da release. Para corrigir uma versão
 publicada, crie uma nova tag. O servidor continua sem deploy automático.
+
+## Etapa 5 — preparar o homelab para o GHCR
+
+Na raiz do projeto no servidor Linux, confirme o diretório e a arquitetura.
+Guarde o identificador da imagem atual para uma eventual recuperação.
+
+```bash
+pwd
+docker info --format '{{.OSType}}/{{.Architecture}}'
+docker inspect dc-app-telegram-bot --format '{{.Image}} {{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.project.working_dir"}}'
+```
+
+Antes de atualizar um clone antigo, faça uma cópia privada de `.env` e
+`.env.token` fora do repositório. O Git pode remover o antigo `.env`
+versionado. Confira os dois arquivos na raiz depois da atualização.
+Para usar só a imagem, basta manter esses arquivos e
+[`infra/compose.ghcr.yaml`](../infra/compose.ghcr.yaml) nessa estrutura.
+
+Confirme a visibilidade do pacote em **Packages**. Para um pacote privado,
+use `docker login ghcr.io -u SEU_USUARIO` com uma conta com acesso de leitura
+e informe o token com `read:packages` no prompt. Use o mesmo usuário do
+Docker que fará o deploy.
+
+Escolha uma tag publicada pela main ou pelo workflow Release. O exemplo
+pressupõe que a versão já existe. Estes comandos mantêm o bot atual rodando.
+
+```bash
+export BOT_IMAGE_TAG=v1.0.0
+docker compose -f infra/compose.ghcr.yaml config --quiet
+docker compose -f infra/compose.ghcr.yaml pull telegram-bot
+docker image inspect "ghcr.io/douglasdalves/homelab-telegram-bot:$BOT_IMAGE_TAG" --format '{{.Os}}/{{.Architecture}} {{.RepoDigests}}'
+```
+
+Confirme a compatibilidade da plataforma (x86_64 corresponde a amd64).
+Para a troca, ajuste no `.env` do servidor as linhas `COMPOSE_FILE=infra/compose.ghcr.yaml`
+e `BOT_IMAGE_TAG=v1.0.0` com a versão conferida. Mantenha o Compose local
+no laptop. Se o projeto atual for `homelab-telegram-bot` com o serviço
+`telegram-bot`, o Compose pode recriá-lo no lugar. Se for outra instalação,
+pare a anterior e resolva qualquer conflito de nome antes da troca.
+Mantenha uma única instância por token.
+
+```bash
+unset BOT_IMAGE_TAG COMPOSE_FILE
+docker compose config --images
+# Confira a imagem antes de prosseguir.
+docker compose up -d --no-build --pull never telegram-bot
+docker compose ps
+```
+
+Teste o bot pelo Telegram e confirme a comunicação com o MCP.

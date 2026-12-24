@@ -43,6 +43,14 @@ jobs:
           cp .env.example .env
           touch .env.token
           docker compose config --quiet
+          export COMPOSE_FILE=infra/compose.ghcr.yaml
+          if BOT_IMAGE_TAG='' docker compose config --quiet 2>/dev/null; then
+            echo "O Compose do servidor aceitou uma tag vazia"
+            exit 1
+          fi
+          export BOT_IMAGE_TAG="sha-$GITHUB_SHA"
+          docker compose config --quiet
+          test "$(docker compose config --images)" = "ghcr.io/douglasdalves/homelab-telegram-bot:$BOT_IMAGE_TAG"
 
   docker-build:
     needs: validate
