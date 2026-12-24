@@ -57,6 +57,10 @@ Actions](https://docs.docker.com/build/ci/github-actions/cache/) guarda camadas
 para builds futuros. Quando só o código muda, a instalação das dependências
 pode ser reaproveitada. Procure por `CACHED` no log da segunda execução.
 
+O CI usa [Buildx, containerd e QEMU](https://docs.docker.com/build/ci/github-actions/multi-platform/)
+para construir e testar Linux AMD64 e ARM64. A release valida a revisão
+das duas imagens e copia o índice completo pelo digest.
+
 `load: true` disponibiliza a imagem no Docker do runner. Com `push: false`,
 ela fica local até o teste passar. Consulte o tamanho em **Summary**. Esse valor representa
 o tamanho local da imagem e pode diferir do download comprimido de um registry.
@@ -119,25 +123,25 @@ mesma imagem. A primeira é `sha-<SHA completo do commit>`. A segunda é
 `staging` ou `latest`, respectivamente. Uma nova execução do mesmo commit
 pode reconstruir a imagem. Para identificar o conteúdo exato, guarde o digest.
 
-## Publicar a primeira versão
+## Publicar uma versão
 
 1. Faça o merge desta etapa na `main`. Aguarde o CI **da main** concluir e
    confira a tag `sha-...` no resumo. Commits anteriores à etapa 4 podem
    não ter essa imagem.
 2. Escolha uma versão inédita. Use `v1.0.1` para correção, `v1.1.0` para
    funcionalidade compatível ou `v2.0.0` para mudança incompatível após v1.0.0.
-3. Para lançar `v1.0.0`, execute na raiz e confira o commit antes de criar a tag.
+3. Para lançar `v1.0.1`, execute na raiz e confira o commit antes de criar a tag.
    O exemplo funciona mesmo se sua branch local for `staging`.
 
 ```bash
 git fetch origin main --tags
 git log -1 --oneline origin/main
-git tag -a v1.0.0 origin/main -m "Versão 1.0.0"
-git push origin refs/tags/v1.0.0
+git tag -a v1.0.1 origin/main -m "Suporte a ARM64"
+git push origin refs/tags/v1.0.1
 ```
 
 4. Em **Actions → Release**, acompanhe os jobs `promote` e `release`.
-   Confira a imagem `ghcr.io/douglasdalves/homelab-telegram-bot:v1.0.0`
+   Confira a imagem `ghcr.io/douglasdalves/homelab-telegram-bot:v1.0.1`
    em **Packages** e as notas geradas em **Releases**.
 
 O [workflow de release](../.github/workflows/release.yaml) aceita novas tags
@@ -177,15 +181,16 @@ Escolha uma tag publicada pela main ou pelo workflow Release. O exemplo
 pressupõe que a versão já existe. Estes comandos mantêm o bot atual rodando.
 
 ```bash
-export BOT_IMAGE_TAG=v1.0.0
+# A v1.0.0 foi gerada apenas para AMD64. Aguarde a release com ARM64.
+export BOT_IMAGE_TAG=v1.0.1
 docker compose -f infra/compose.ghcr.yaml config --quiet
 docker compose -f infra/compose.ghcr.yaml pull telegram-bot
 docker image inspect "ghcr.io/douglasdalves/homelab-telegram-bot:$BOT_IMAGE_TAG" --format '{{.Os}}/{{.Architecture}} {{.RepoDigests}}'
 ```
 
-Confirme a compatibilidade da plataforma (x86_64 corresponde a amd64).
+Confirme a plataforma antes da troca. Para o homelab aarch64, exija `linux/arm64`.
 Para a troca, ajuste no `.env` do servidor as linhas `COMPOSE_FILE=infra/compose.ghcr.yaml`
-e `BOT_IMAGE_TAG=v1.0.0` com a versão conferida. Mantenha o Compose local
+e `BOT_IMAGE_TAG=v1.0.1` com a versão conferida. Mantenha o Compose local
 no laptop. Se o projeto atual for `homelab-telegram-bot` com o serviço
 `telegram-bot`, o Compose pode recriá-lo no lugar. Se for outra instalação,
 pare a anterior e resolva qualquer conflito de nome antes da troca.
