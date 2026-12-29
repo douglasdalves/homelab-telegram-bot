@@ -32,7 +32,7 @@ terminal partem da raiz do repositório.
 ```
 
 O bot recebe mensagens por long polling e verifica o ID do usuário.
-O comando `/versao` lê dados locais. Para responder a `/status`, o bot chama
+O comando `/versao` lê dados locais do bot e consulta as imagens do Finance no MCP. Para responder a `/status`, o bot chama
 o servidor MCP por HTTP. O MCP acessa os recursos do host e devolve os dados
 ao bot, que formata a resposta para o Telegram.
 
@@ -167,7 +167,7 @@ reinicia o container.
 - `/deploy`: atualiza o repositório e reinicia os serviços configurados.
 - `/deploy_sync`: copia os arquivos definidos no `app-config-sync`, sem atualizar o repositório ou reiniciar serviços.
 - `/deploy_infra` atualiza o clone de `~/homelab-deploy` pelo MCP, testa a versão e reinicia o timer do usuário. Requer o MCP com a ferramenta `deploy_infra`.
-- `/deploy_finance`: atualiza o repositório e reinicia `dc-finance-api` e `dc-finance-dash`.
+- A seção Finance de `/versao` mostra as tags da API e do dashboard e avisa quando divergem. A publicação é feita via `homelab-deploy`.
 - `/finance [mês/ano]`: mostra o resumo financeiro atual ou de um mês exato, por exemplo `/finance Nov/26`.
 - `/finance_invest [mês/ano]`: lista os investimentos atuais ou os itens e total de um mês exato, por exemplo `/finance_invest Nov/26`.
 - `/finance_contas` lista as contas fixas e extras do mês atual.
@@ -201,7 +201,7 @@ Quando a IA consulta ferramentas financeiras, os dados retornados pelo MCP são 
 
 ## Solução de problemas
 
-Se o bot não conseguir se conectar ao MCP, teste primeiro `/versao` e depois `/status`. O primeiro comando independe do MCP.
+Se o bot não conseguir se conectar ao MCP, teste primeiro `/versao` e depois `/status`. Os dados do bot continuam disponíveis mesmo se o MCP não responder em quatro segundos.
 Verifique se o serviço `homelab-mcp` está ativo (`sudo systemctl status homelab-mcp`)
 e se `MCP_URL` aponta para o host e a porta onde ele está escutando. Quando bot e MCP
 estão no mesmo host, use `http://127.0.0.1:5080/mcp`.

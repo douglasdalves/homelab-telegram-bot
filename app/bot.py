@@ -28,7 +28,6 @@ from app.handlers.docker_handlers import (
     stop_docker_command,
 )
 from app.handlers.finance_handlers import (
-    deploy_finance_command,
     finance_backup_command,
     finance_command,
     finance_contas_command,
@@ -54,12 +53,11 @@ logger = logging.getLogger(__name__)
 
 BOT_COMMANDS = {
     "status": "status do sistema",
-    "versao": "versão, commit, arquitetura e ambiente do bot",
+    "versao": "versão do bot e das imagens do Finance",
     "diagnostico": "diagnóstico de serviços, containers, configurações e backup",
     "deploy": "deploy da aplicação",
     "deploy_sync": "sincroniza arquivos configurados",
     "deploy_infra": "atualiza o agente homelab-deploy",
-    "deploy_finance": "deploy do painel financeiro",
     "finance": "resumo financeiro do mês atual ou de uma competência",
     "finance_invest": "investimentos do mês atual ou de uma competência",
     "finance_contas": "contas fixas e extras do mês atual",
@@ -93,11 +91,29 @@ def format_version() -> str:
     )
 
 
+async def finance_version_text() -> str:
+    try:
+        result = await asyncio.wait_for(call_mcp_tool("get_finance_versions"), timeout=4)
+        api, web = result.get("api"), result.get("web")
+    except Exception:
+        logger.warning("Versões do Finance indisponíveis no MCP")
+        return "Finance indisponível no MCP."
+
+    lines = [
+        "💰 Finance",
+        f"API: {api or 'indisponível'}",
+        f"Dashboard: {web or 'indisponível'}",
+    ]
+    if api and web and api != web:
+        lines.append("⚠️ API e dashboard em versões diferentes.")
+    return "\n".join(lines)
+
+
 async def version_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_authorized(update):
         await update.message.reply_text("⛔ Acesso não autorizado.")
         return
-    await update.message.reply_text(format_version())
+    await update.message.reply_text(format_version() + "\n\n" + await finance_version_text())
 
 
 # -------------------------------- STATUS ---------------------------------
@@ -463,7 +479,7 @@ def main():
         if command_name == "status":
             application.add_handler(CommandHandler("status", status_command))
         elif command_name == "versao":
-            application.add_handler(CommandHandler("versao", version_command))
+            application.add_handler(CommandHandler("versao", version_command, block=False))
         elif command_name == "diagnostico":
             application.add_handler(CommandHandler("diagnostico", diagnostic_command))
         elif command_name == "deploy":
@@ -472,10 +488,6 @@ def main():
             application.add_handler(CommandHandler("deploy_sync", deploy_sync_command))
         elif command_name == "deploy_infra":
             application.add_handler(CommandHandler("deploy_infra", deploy_infra_command))
-        elif command_name == "deploy_finance":
-            application.add_handler(
-                CommandHandler("deploy_finance", deploy_finance_command)
-            )
         elif command_name == "finance":
             application.add_handler(CommandHandler("finance", finance_command))
         elif command_name == "finance_invest":

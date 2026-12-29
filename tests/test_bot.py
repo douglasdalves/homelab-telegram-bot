@@ -27,6 +27,7 @@ class BotTests(unittest.TestCase):
             for command in handler.commands
         }
         self.assertEqual(commands, set(bot.BOT_COMMANDS))
+        self.assertNotIn('deploy_finance', commands)
         self.assertIn("versao", commands)
         self.assertIn("deploy_infra", commands)
         handler = next(
@@ -71,6 +72,7 @@ class VersionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_docker_version(self):
         with (
+            patch("app.bot.call_mcp_tool", return_value={"api": "v1.0.0", "web": "v1.0.0"}),
             patch.dict(os.environ, BOT_IMAGE_TAG="v1.0.2"),
             patch("app.bot.platform.machine", return_value="aarch64"),
             patch("app.bot.Path.is_file", return_value=True),
@@ -79,7 +81,7 @@ class VersionTests(unittest.IsolatedAsyncioTestCase):
             await self.bot.version_command(self.update, None)
         self.update.message.reply_text.assert_awaited_once_with(
             "🤖 NotApHome\n\n📦 Versão: v1.0.2\n🔖 Commit: abcdef1\n"
-            "🏗 Arquitetura: ARM64\n🐳 Ambiente: Docker"
+            "🏗 Arquitetura: ARM64\n🐳 Ambiente: Docker\n\n💰 Finance\nAPI: v1.0.0\nDashboard: v1.0.0"
         )
 
     async def test_unauthorized(self):
@@ -98,3 +100,47 @@ class VersionTests(unittest.IsolatedAsyncioTestCase):
             message = self.bot.format_version()
         for text in ("não informada", "indisponível", "AMD64", "Local"):
             self.assertIn(text, message)
+
+
+    async def test_finance_versions(self):
+        with patch("app.bot.call_mcp_tool", return_value={"api": "v1.0.1", "web": "v1.0.0"}):
+            self.assertIn("diferentes", await self.bot.finance_version_text())
+        with patch("app.bot.call_mcp_tool", side_effect=TimeoutError()):
+            await self.bot.version_command(self.update, None)
+            text = self.update.message.reply_text.await_args.args[0]
+            self.assertIn("NotApHome", text)
+            self.assertIn("indisponível", text)
+
+    async def test_finance_confirmation_once(self):
+        context = Mock(args=["Luz", "120,50", "Dez/26"], user_data={})
+        with (
+            patch.object(self.bot.config, "FINANCE_WRITE_TOKEN", "test"),
+            patch("app.handlers.finance_handlers.call_mcp_tool", return_value={"success": True}) as tool,
+        ):
+            await self.bot.finance_fixed_account_command(self.update, context)
+            tool.assert_not_called()
+            markup = self.update.message.reply_text.await_args.kwargs["reply_markup"]
+            query = AsyncMock()
+            self.update.callback_query = query
+            query.data = markup.inline_keyboard[0][0].callback_data
+            await self.bot.finance_fixed_account_callback(self.update, context)
+            await self.bot.finance_fixed_account_callback(self.update, context)
+            tool.assert_awaited_once_with(
+                "set_current_finance_fixed_account",
+                {"item": "Luz", "amount": 120.5, "month": "Dez/26", "write_token": "test"},
+            )
+
+    async def test_backup(self):
+        with patch("app.handlers.finance_handlers.call_mcp_tool", return_value={"success": True}) as tool:
+            await self.bot.finance_backup_command(self.update, None)
+            tool.assert_awaited_once_with("start_finance_backup")
+
+
+    async def test_backup_diagnostics(self):
+        data = {"status": "ok", "backup": {
+            "status": "ok", "timestamp": "2026-12-28", "last_file": "finance-latest.zip",
+        }}
+        with patch("app.bot.call_mcp_tool", return_value=data) as tool:
+            await self.bot.diagnostic_command(self.update, None)
+            tool.assert_awaited_once_with("get_homelab_diagnostics")
+            self.assertIn("finance-latest.zip", self.update.message.reply_text.await_args.args[0])
