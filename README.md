@@ -48,7 +48,7 @@ to the provider. Those results can include financial data.
 
 | Command | What happens |
 | --- | --- |
-| `/versao` | Read the image tag, Git revision, CPU architecture, and runtime locally. |
+| `/versao` | Read the image tag, Git revision, CPU architecture, and runtime locally. Query the running Finance API and dashboard tags through MCP. |
 | `/status` | Query the host for CPU, temperature, memory, disk usage, uptime, and running containers. |
 | `/restart_docker` | Pick a running container from an inline keyboard to restart it. |
 | `/deploy_infra` | Test and update the release agent, then restart its systemd user timer. |
@@ -66,6 +66,10 @@ to the provider. Those results can include financial data.
 🔖 Commit: 6864509
 🏗 Arquitetura: ARM64
 🐳 Ambiente: Docker
+
+💰 Finance
+API: v1.0.0
+Dashboard: v1.0.0
 ```
 
 This command also helps isolate failures. If `/versao` responds but `/status`

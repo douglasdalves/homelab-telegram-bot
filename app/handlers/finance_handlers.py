@@ -32,36 +32,6 @@ _FINANCE_MONTHS = (
 )
 _FINANCE_MONTH_PATTERN = re.compile(r"^([a-z]{3})/(\d{2}|\d{4})$", re.IGNORECASE)
 
-# -------------------------------- DEPLOY-FINANCE -----------------------------
-
-
-async def deploy_finance_command(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
-):
-    if not is_authorized(update):
-        await update.message.reply_text("⛔ Acesso não autorizado.")
-        return
-
-    await update.message.reply_text("🔄 Atualizando o painel financeiro...")
-
-    try:
-        data = await call_mcp_tool("deploy_finance_app")
-        if data.get("success"):
-            message = "✅ <b>Painel financeiro atualizado</b>"
-        else:
-            error = html.escape(str(data.get("error", "Erro desconhecido")))
-            message = f"❌ <b>Falha ao atualizar o painel financeiro</b>\n<code>{error}</code>"
-
-        await update.message.reply_text(message, parse_mode="HTML")
-    except Exception as exc:
-        logger.exception("Erro ao atualizar o painel financeiro")
-        await update.message.reply_text(
-            f"❌ Erro ao atualizar o painel financeiro:\n<code>{html.escape(str(exc))}</code>",
-            parse_mode="HTML",
-        )
-
-
 # -------------------------------- FINANCE ---------------------------------
 
 
